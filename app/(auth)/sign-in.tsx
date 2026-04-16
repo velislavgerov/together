@@ -10,13 +10,18 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useStore } from '@/lib/store';
+import { supabase } from '@/lib/supabase';
 import { Colors, Radii, Shadows, Spacing, Typography } from '@/constants/theme';
 
 export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showForgot, setShowForgot] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSending, setResetSending] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const { signIn, isLoading } = useStore();
 
   const handleSignIn = async () => {
@@ -27,6 +32,24 @@ export default function SignInScreen() {
     const { error } = await signIn(email.trim().toLowerCase(), password);
     if (error) {
       Alert.alert('Sign in failed', error);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!resetEmail.trim()) {
+      Alert.alert('Enter email', 'Please enter your email address.');
+      return;
+    }
+    setResetSending(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      resetEmail.trim().toLowerCase(),
+      { redirectTo: 'https://together-app-ef6.pages.dev/reset-password' }
+    );
+    setResetSending(false);
+    if (error) {
+      Alert.alert('Error', error.message);
+    } else {
+      setResetSent(true);
     }
   };
 
@@ -86,6 +109,44 @@ export default function SignInScreen() {
           >
             <Text style={styles.buttonText}>{isLoading ? 'Signing in...' : 'Sign in'}</Text>
           </Pressable>
+
+          <Pressable onPress={() => { setShowForgot(!showForgot); setResetSent(false); }}>
+            <Text style={styles.forgotLink}>Forgot password?</Text>
+          </Pressable>
+
+          {showForgot && (
+            <View style={styles.forgotBox}>
+              {resetSent ? (
+                <Text style={styles.resetSuccess}>
+                  Reset link sent! Check your email and follow the link to set a new password.
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.forgotLabel}>Enter your email to receive a reset link</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={resetEmail}
+                    onChangeText={setResetEmail}
+                    placeholder="you@example.com"
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="email-address"
+                    textContentType="emailAddress"
+                  />
+                  <Pressable
+                    style={[styles.resetButton, resetSending && styles.buttonDisabled]}
+                    onPress={handleForgotPassword}
+                    disabled={resetSending}
+                  >
+                    <Text style={styles.resetButtonText}>
+                      {resetSending ? 'Sending...' : 'Send reset link'}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          )}
         </View>
 
         <View style={styles.footer}>
@@ -173,6 +234,36 @@ const styles = StyleSheet.create({
     ...Typography.bodyMedium,
     color: Colors.white,
     fontWeight: '700',
+  },
+  forgotLink: {
+    ...Typography.body,
+    color: Colors.primary,
+    textAlign: 'center',
+    paddingVertical: 2,
+  },
+  forgotBox: {
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
+  },
+  forgotLabel: {
+    ...Typography.small,
+    color: Colors.textSecondary,
+  },
+  resetButton: {
+    backgroundColor: Colors.backgroundSecondary,
+    borderRadius: Radii.md,
+    paddingVertical: Spacing.sm + 2,
+    alignItems: 'center',
+  },
+  resetButtonText: {
+    ...Typography.bodyMedium,
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+  resetSuccess: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+    textAlign: 'center',
   },
   footer: {
     flexDirection: 'row',
